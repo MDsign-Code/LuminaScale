@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="id" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>LuminaScale — Studio AI Image Upscaler & Konverter</title>
+    <meta name="description" content="Aplikasi desktop PC untuk upscale gambar berbasis AI tajam tanpa pecah, pemrosesan batch, pratinjau real-time, konversi PDF/PNG/JPG, enkripsi AES-256, sinkronisasi cloud, mode gelap, dan dukungan offline." />
+    <meta property="og:title" content="LuminaScale — Studio AI Image Upscaler & Konverter" />
+    <meta property="og:description" content="Aplikasi desktop PC untuk upscale gambar berbasis AI tajam tanpa pecah, pemrosesan batch, pratinjau real-time, konversi PDF/PNG/JPG, enkripsi AES-256, sinkronisasi cloud, mode gelap, dan dukungan offline." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0B0D11" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="LuminaScale" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('luminascale-theme');
+          if (saved === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F4F5F7] text-[#111827] dark:bg-[#0B0D11] dark:text-[#F1F5F9] antialiased selection:bg-blue-600/25">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

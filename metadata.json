@@ -1,0 +1,6 @@
+{
+  "name": "LuminaScale",
+  "description": "Aplikasi desktop PC untuk upscale gambar berbasis AI tajam tanpa pecah, pemrosesan batch, pratinjau real-time, konversi PDF/PNG/JPG, enkripsi AES-256, sinkronisasi cloud, mode gelap, dan dukungan offline.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

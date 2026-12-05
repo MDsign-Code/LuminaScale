@@ -1,0 +1,265 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Hardened Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwnerUid(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function hasParentUser(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    // --- Entity Validation Blueprints (Anti-Update-Gap) ---
+    function isValidUserVaultProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'theme', 'encryptionEnabled', 'vaultVerifier', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'displayName', 'theme', 'encryptionEnabled', 'vaultVerifier', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 80 &&
+        data.theme is string &&
+        data.theme in ['dark', 'light'] &&
+        data.encryptionEnabled is bool &&
+        data.vaultVerifier is string &&
+        data.vaultVerifier.size() <= 1024 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUpscalePreset(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'encrypted', 'encryptedPayload', 'model', 'scale',
+          'sharpness', 'denoise', 'detailRecovery', 'clarity', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'name', 'encrypted', 'encryptedPayload', 'model', 'scale',
+          'sharpness', 'denoise', 'detailRecovery', 'clarity', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 64 &&
+        data.encrypted is bool &&
+        data.encryptedPayload is string &&
+        data.encryptedPayload.size() <= 4096 &&
+        data.model is string &&
+        data.model in ['esr-ultra', 'portrait-restore', 'anime-hd', 'document-crisp'] &&
+        data.scale is int &&
+        data.scale in [2, 4, 8] &&
+        data.sharpness is int &&
+        data.sharpness >= 0 &&
+        data.sharpness <= 100 &&
+        data.denoise is int &&
+        data.denoise >= 0 &&
+        data.denoise <= 100 &&
+        data.detailRecovery is int &&
+        data.detailRecovery >= 0 &&
+        data.detailRecovery <= 100 &&
+        data.clarity is int &&
+        data.clarity >= 0 &&
+        data.clarity <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEncryptedSnapshot(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'encrypted', 'encryptedPayload', 'itemCount', 'formatSummary', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'title', 'encrypted', 'encryptedPayload', 'itemCount', 'formatSummary', 'createdAt', 'updatedAt'
+        ]) &&
+        data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.ownerId == userId &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 80 &&
+        data.encrypted is bool &&
+        data.encrypted == true &&
+        data.encryptedPayload is string &&
+        data.encryptedPayload.size() >= 16 &&
+        data.encryptedPayload.size() <= 180000 &&
+        data.itemCount is int &&
+        data.itemCount >= 1 &&
+        data.itemCount <= 50 &&
+        data.formatSummary is string &&
+        data.formatSummary.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwnerUid(userId);
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwnerUid(userId) &&
+        isValidUserVaultProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isOwnerUid(userId) &&
+        isValidUserVaultProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Update theme or display name
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'theme', 'updatedAt']) ||
+          // Action: Configure or rotate AES-256-GCM vault verifier
+          incoming().diff(existing()).affectedKeys().hasOnly(['encryptionEnabled', 'vaultVerifier', 'updatedAt']) ||
+          // Action: Full profile & vault sync update
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'theme', 'encryptionEnabled', 'vaultVerifier', 'updatedAt'])
+        );
+
+      allow delete: if isVerified() &&
+        isValidId(userId) &&
+        isOwnerUid(userId) &&
+        existing().ownerId == request.auth.uid;
+
+      // --- Subcollection: /users/{userId}/presets/{presetId} ---
+      match /presets/{presetId} {
+        allow get: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(presetId) &&
+          isOwnerUid(userId) &&
+          existing().ownerId == request.auth.uid &&
+          hasParentUser(userId);
+
+        allow list: if isSignedIn() &&
+          isOwnerUid(userId) &&
+          resource.data.ownerId == request.auth.uid &&
+          hasParentUser(userId);
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(presetId) &&
+          isOwnerUid(userId) &&
+          isValidUpscalePreset(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId);
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(presetId) &&
+          isOwnerUid(userId) &&
+          isValidUpscalePreset(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId) &&
+          (
+            // Action: Rename preset
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']) ||
+            // Action: Update upscale parameters
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'encrypted', 'encryptedPayload', 'model', 'scale',
+              'sharpness', 'denoise', 'detailRecovery', 'clarity', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(presetId) &&
+          isOwnerUid(userId) &&
+          existing().ownerId == request.auth.uid &&
+          hasParentUser(userId);
+      }
+
+      // --- Subcollection: /users/{userId}/snapshots/{snapshotId} ---
+      match /snapshots/{snapshotId} {
+        allow get: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(snapshotId) &&
+          isOwnerUid(userId) &&
+          existing().ownerId == request.auth.uid &&
+          hasParentUser(userId);
+
+        allow list: if isSignedIn() &&
+          isOwnerUid(userId) &&
+          resource.data.ownerId == request.auth.uid &&
+          hasParentUser(userId);
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(snapshotId) &&
+          isOwnerUid(userId) &&
+          isValidEncryptedSnapshot(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId);
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(snapshotId) &&
+          isOwnerUid(userId) &&
+          isValidEncryptedSnapshot(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          hasParentUser(userId) &&
+          (
+            // Action: Rename snapshot
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']) ||
+            // Action: Re-encrypt snapshot payload
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'encryptedPayload', 'itemCount', 'formatSummary', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(snapshotId) &&
+          isOwnerUid(userId) &&
+          existing().ownerId == request.auth.uid &&
+          hasParentUser(userId);
+      }
+    }
+  }
+}

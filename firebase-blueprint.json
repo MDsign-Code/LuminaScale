@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "UserVaultProfile": {
+      "title": "UserVaultProfile",
+      "description": "Private user workspace preferences and AES-256-GCM vault verifier (never stores plaintext passphrase).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the workspace owner."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["dark", "light"],
+          "description": "Preferred UI color theme."
+        },
+        "encryptionEnabled": {
+          "type": "boolean",
+          "description": "Whether the user has configured an AES-256-GCM vault passphrase."
+        },
+        "vaultVerifier": {
+          "type": "string",
+          "maxLength": 1024,
+          "description": "AES-256-GCM encrypted verification token used to validate vault passphrase across devices."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "theme",
+        "encryptionEnabled",
+        "vaultVerifier",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UpscalePreset": {
+      "title": "UpscalePreset",
+      "description": "Synced AI image upscaling and sharpening preset belonging to a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the preset owner."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Preset name."
+        },
+        "encrypted": {
+          "type": "boolean",
+          "description": "Indicates if preset parameters are additionally stored in encryptedPayload."
+        },
+        "encryptedPayload": {
+          "type": "string",
+          "maxLength": 4096,
+          "description": "Optional AES-256-GCM encrypted JSON envelope."
+        },
+        "model": {
+          "type": "string",
+          "enum": ["esr-ultra", "portrait-restore", "anime-hd", "document-crisp"],
+          "description": "AI upscale algorithm preset."
+        },
+        "scale": {
+          "type": "integer",
+          "enum": [2, 4, 8],
+          "description": "Upscale multiplier."
+        },
+        "sharpness": {
+          "type": "integer",
+          "description": "Sharpness level (0-100)."
+        },
+        "denoise": {
+          "type": "integer",
+          "description": "Denoise level (0-100)."
+        },
+        "detailRecovery": {
+          "type": "integer",
+          "description": "Micro-detail recovery level (0-100)."
+        },
+        "clarity": {
+          "type": "integer",
+          "description": "Clarity/vibrance level (0-100)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "encrypted",
+        "encryptedPayload",
+        "model",
+        "scale",
+        "sharpness",
+        "denoise",
+        "detailRecovery",
+        "clarity",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EncryptedSnapshot": {
+      "title": "EncryptedSnapshot",
+      "description": "Client-side AES-256-GCM encrypted cloud snapshot of workspace batch settings and edit histories.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the snapshot owner."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Human-readable label for the synced workspace snapshot."
+        },
+        "encrypted": {
+          "type": "boolean",
+          "description": "Must always be true; snapshots are strictly encrypted end-to-end."
+        },
+        "encryptedPayload": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 180000,
+          "description": "Base64-encoded AES-256-GCM ciphertext envelope containing workspace history and settings."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Number of images captured in the snapshot (1-50)."
+        },
+        "formatSummary": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Short summary of output settings and formats."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "encrypted",
+        "encryptedPayload",
+        "itemCount",
+        "formatSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserVaultProfile"
+      },
+      "description": "Private user workspace profile and AES-256-GCM vault verifier."
+    },
+    "/users/{userId}/presets/{presetId}": {
+      "schema": {
+        "$ref": "#/entities/UpscalePreset"
+      },
+      "description": "User-owned AI upscaling and sharpness presets synced across devices."
+    },
+    "/users/{userId}/snapshots/{snapshotId}": {
+      "schema": {
+        "$ref": "#/entities/EncryptedSnapshot"
+      },
+      "description": "User-owned AES-256-GCM encrypted workspace snapshots synced across devices."
+    }
+  }
+}

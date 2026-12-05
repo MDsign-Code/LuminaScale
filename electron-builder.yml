@@ -1,0 +1,41 @@
+appId: com.luminascale.studio
+productName: LuminaScale
+copyright: Copyright © 2026 LuminaScale Studio
+
+directories:
+  output: release-windows
+  buildResources: public
+
+files:
+  - dist/**/*
+  - electron/**/*
+  - public/icon.ico
+  - package.json
+  - "!**/.env*"
+  - "!src/**/*"
+  - "!firestore.rules*"
+  - "!firebase-blueprint.json"
+  - "!security_spec.md"
+  - "!windows-installer/**/*"
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: public/icon.ico
+  artifactName: ${productName}-Setup-${version}-${arch}-${target}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: LuminaScale
+  installerIcon: public/icon.ico
+  uninstallerIcon: public/icon.ico
+  deleteAppDataOnUninstall: false
